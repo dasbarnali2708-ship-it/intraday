@@ -24,6 +24,20 @@ class TTLCache:
             return None
         return value
 
+    def get_with_stale(self, key: str, max_stale_seconds: int = 600) -> Tuple[Optional[Any], bool]:
+        """Return (value, is_stale) supporting Stale-While-Revalidate up to max_stale_seconds."""
+        entry = self._store.get(key)
+        if not entry:
+            return None, False
+        expires_at, value = entry
+        now = time.monotonic()
+        if now < expires_at:
+            return value, False
+        if now < expires_at + max_stale_seconds:
+            return value, True
+        self._store.pop(key, None)
+        return None, False
+
     def set(self, key: str, value: Any, ttl_seconds: Optional[int] = None) -> None:
         ttl = self.default_ttl_seconds if ttl_seconds is None else ttl_seconds
         self._store[key] = (time.monotonic() + max(0, ttl), value)

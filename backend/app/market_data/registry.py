@@ -31,6 +31,7 @@ class DataSourceRegistry:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self.demo_mode_active: bool = bool(settings.ALLOW_DEMO_DATA)
+        self.state_version: int = 0
         self.public_feed = PublicMarketFeedAdapter(settings)
         self.broker = BrokerApiAdapter(settings)
         self.nse_bse = NseBseAdapter(settings, broker_adapter=self.broker)
@@ -59,11 +60,15 @@ class DataSourceRegistry:
     def get_adapter(self, adapter_id: str) -> Optional[BaseMarketDataAdapter]:
         return self._adapters.get(adapter_id)
 
+    def bump_version(self) -> None:
+        self.state_version += 1
+
     def set_adapter_enabled(self, adapter_id: str, enabled: bool) -> Optional[DataSourceHealth]:
         adapter = self._adapters.get(adapter_id)
         if not adapter:
             return None
         adapter.enabled = enabled
+        self.bump_version()
         return adapter.health()
 
     def get_all_health(self) -> List[DataSourceHealth]:

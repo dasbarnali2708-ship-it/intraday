@@ -171,6 +171,9 @@ class MarketBreadthData(BaseModel):
     is_simulated: bool = False
     timestamp: Optional[datetime] = None
     missing_reason: Optional[str] = None
+    tracked_advances: Optional[int] = None
+    tracked_declines: Optional[int] = None
+    tracked_count: Optional[int] = None
 
 
 class DataSourceHealth(BaseModel):

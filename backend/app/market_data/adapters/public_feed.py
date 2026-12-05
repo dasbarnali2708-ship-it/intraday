@@ -13,6 +13,7 @@ from app.market_data.instruments import get_instrument
 from app.market_data.schemas import (
     DataStatus,
     MarketRegion,
+    MarketSessionStatus,
     NormalizedCandle,
     NormalizedCandleSeries,
     NormalizedQuote,
@@ -77,7 +78,23 @@ class PublicMarketFeedAdapter:
         self._semaphore = asyncio.Semaphore(12)
         self._inflight_quotes: Dict[str, asyncio.Future] = {}
         self._inflight_candles: Dict[str, asyncio.Future] = {}
+        self._bg_tasks: Dict[str, asyncio.Task] = {}
         self._shared_client: Optional[httpx.AsyncClient] = None
+
+    def _schedule_bg_refresh(self, key: str, coro_factory) -> None:
+        existing = self._bg_tasks.get(key)
+        if existing is not None and not existing.done():
+            return
+
+        async def _runner() -> None:
+            try:
+                await coro_factory()
+            except Exception as exc:
+                logger.debug("Background refresh failed for %s: %s", key, exc)
+            finally:
+                self._bg_tasks.pop(key, None)
+
+        self._bg_tasks[key] = asyncio.create_task(_runner())
 
     def _http_client(self) -> httpx.AsyncClient:
         if self._shared_client is None or self._shared_client.is_closed:
@@ -103,9 +120,21 @@ class PublicMarketFeedAdapter:
             return None
 
         cache_key = f"yahoo:q:{meta.symbol}"
-        cached = self.quote_cache.get(cache_key)
+        cached, is_stale = self.quote_cache.get_with_stale(cache_key, max_stale_seconds=600)
         if cached is not None:
+            if is_stale and cached is not False:
+                self._schedule_bg_refresh(cache_key, lambda: self._fetch_quote_uncached(symbol, meta, yahoo_sym, cache_key))
             return None if cached is False else cached
+
+        return await self._fetch_quote_uncached(symbol, meta, yahoo_sym, cache_key)
+
+    async def _fetch_quote_uncached(
+        self,
+        symbol: str,
+        meta,
+        yahoo_sym: str,
+        cache_key: str,
+    ) -> Optional[NormalizedQuote]:
 
         existing = self._inflight_quotes.get(cache_key)
         if existing is not None:
@@ -201,7 +230,8 @@ class PublicMarketFeedAdapter:
                     verification_url=meta.verification_url,
                     timestamp=ts,
                 )
-                self.quote_cache.set(cache_key, quote)
+                ttl = 300 if session == MarketSessionStatus.CLOSED else max(30, self.settings.MARKET_CACHE_TTL_SECONDS)
+                self.quote_cache.set(cache_key, quote, ttl_seconds=ttl)
                 fut.set_result(quote)
                 return quote
             except Exception as exc:
@@ -229,9 +259,26 @@ class PublicMarketFeedAdapter:
             return None
 
         cache_key = f"yahoo:c:{meta.symbol}:{timeframe.value}:{limit}"
-        cached = self.candle_cache.get(cache_key)
+        cached, is_stale = self.candle_cache.get_with_stale(cache_key, max_stale_seconds=600)
         if cached is not None:
+            if is_stale and cached is not False:
+                self._schedule_bg_refresh(
+                    cache_key,
+                    lambda: self._fetch_candles_uncached(symbol, meta, yahoo_sym, timeframe, limit, cache_key),
+                )
             return None if cached is False else cached
+
+        return await self._fetch_candles_uncached(symbol, meta, yahoo_sym, timeframe, limit, cache_key)
+
+    async def _fetch_candles_uncached(
+        self,
+        symbol: str,
+        meta,
+        yahoo_sym: str,
+        timeframe: Timeframe,
+        limit: int,
+        cache_key: str,
+    ) -> Optional[NormalizedCandleSeries]:
 
         existing = self._inflight_candles.get(cache_key)
         if existing is not None:
@@ -322,7 +369,8 @@ class PublicMarketFeedAdapter:
                     data_delay_seconds=delay,
                     validation_warnings=warnings,
                 )
-                self.candle_cache.set(cache_key, series)
+                candle_ttl = 300 if session == MarketSessionStatus.CLOSED else 60
+                self.candle_cache.set(cache_key, series, ttl_seconds=candle_ttl)
                 fut.set_result(series)
                 return series
             except Exception as exc:

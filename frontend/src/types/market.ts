@@ -85,6 +85,9 @@ export interface MarketBreadthData {
   is_simulated: boolean;
   timestamp: string | null;
   missing_reason: string | null;
+  tracked_advances?: number | null;
+  tracked_declines?: number | null;
+  tracked_count?: number | null;
 }
 
 export interface DataSourceHealth {

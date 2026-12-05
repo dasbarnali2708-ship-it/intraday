@@ -57,13 +57,21 @@ export function App() {
     }
   }, []);
 
+  const nseSession = snapshot?.nse.indices[0]?.session_status ?? "UNKNOWN";
+
   useEffect(() => {
     void loadSnapshot();
-    const timer = window.setInterval(() => {
-      void loadSnapshot();
-    }, 15000);
-    return () => window.clearInterval(timer);
   }, [loadSnapshot]);
+
+  useEffect(() => {
+    const intervalMs = nseSession === "CLOSED" ? 60000 : 30000;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "hidden") {
+        void loadSnapshot();
+      }
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [loadSnapshot, nseSession]);
 
   useEffect(() => {
     let ws: WebSocket | null = null;
@@ -125,7 +133,6 @@ export function App() {
 
   const demoModeActive = Boolean(health?.demo_mode_active ?? health?.allow_demo_data);
   const publicFeedActive = Boolean(health?.enable_public_market_feed);
-  const nseSession = snapshot?.nse.indices[0]?.session_status ?? "UNKNOWN";
 
   const renderContent = () => {
     if (activeTab === "dashboard") {

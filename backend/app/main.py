@@ -1,9 +1,11 @@
 """FastAPI entrypoint for the Indian Intraday Trading Intelligence Platform."""
 
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from app.api.routes_analysis import router as analysis_router
 from app.api.routes_backtest import router as backtest_router
@@ -17,7 +19,21 @@ from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import logger
 from app.db.base import init_db
+from app.market_data.overview import build_dashboard_snapshot
 from app.market_data.registry import DataSourceRegistry
+from app.market_data.schemas import Timeframe
+
+
+async def _prewarm_market_cache(registry: DataSourceRegistry) -> None:
+    """Pre-populate public feed cache on production startup without blocking requests."""
+    try:
+        await asyncio.gather(
+            build_dashboard_snapshot(registry),
+            registry.get_candles("NIFTY 50", Timeframe.M5, limit=120),
+        )
+        logger.info("Background market cache pre-warm completed.")
+    except Exception as exc:
+        logger.debug("Background market cache pre-warm skipped/partial: %s", exc)
 
 
 @asynccontextmanager
@@ -25,8 +41,13 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     init_db()
     app.state.registry = DataSourceRegistry(settings)
+    prewarm_task = None
+    if settings.APP_ENV == "production" and settings.ENABLE_PUBLIC_MARKET_FEED:
+        prewarm_task = asyncio.create_task(_prewarm_market_cache(app.state.registry))
     logger.info("Initialized %s v%s", settings.APP_NAME, settings.APP_VERSION)
     yield
+    if prewarm_task and not prewarm_task.done():
+        prewarm_task.cancel()
     logger.info("Shutting down %s", settings.APP_NAME)
 
 
@@ -37,6 +58,7 @@ def create_app() -> FastAPI:
         version=settings.APP_VERSION,
         lifespan=lifespan,
     )
+    app.add_middleware(GZipMiddleware, minimum_size=1000)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,

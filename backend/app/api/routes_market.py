@@ -22,6 +22,7 @@ from app.market_data.overview import (
 from app.market_data.schemas import (
     InstrumentMetadata,
     MarketBreadthData,
+    MarketSessionStatus,
     NormalizedCandleSeries,
     NormalizedQuote,
     Timeframe,
@@ -151,6 +152,7 @@ async def websocket_quotes(websocket: WebSocket) -> None:
                     "sources": [s.model_dump(mode="json") for s in sources],
                 }
             )
-            await asyncio.sleep(5.0)
+            nse_session = get_exchange_session_status("NSE")
+            await asyncio.sleep(60.0 if nse_session == MarketSessionStatus.CLOSED else 15.0)
     except WebSocketDisconnect:
         return

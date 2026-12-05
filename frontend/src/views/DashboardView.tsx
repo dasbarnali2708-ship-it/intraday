@@ -55,6 +55,18 @@ const BreadthCard: React.FC<{ title: string; breadth: MarketBreadthData }> = ({ 
         </div>
       </div>
     </div>
+    {breadth.advances === null &&
+      breadth.tracked_count !== null &&
+      breadth.tracked_count !== undefined &&
+      breadth.tracked_count > 0 && (
+        <div className="mt-2 rounded bg-slate-900/80 px-2.5 py-1.5 text-[11px] text-slate-300">
+          Tracked {breadth.exchange} Equities ({breadth.tracked_count}):{" "}
+          <span className="font-semibold text-emerald-400">{breadth.tracked_advances ?? 0} Adv</span>
+          {" · "}
+          <span className="font-semibold text-rose-400">{breadth.tracked_declines ?? 0} Dec</span>
+          <span className="text-slate-500"> (sample only · full exchange requires vendor feed)</span>
+        </div>
+      )}
     {breadth.missing_reason && (
       <p className="mt-2 text-[11px] text-slate-400">{breadth.missing_reason}</p>
     )}
@@ -115,8 +127,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 }) => {
   if (loading && !snapshot) {
     return (
-      <div className="flex h-64 items-center justify-center text-sm text-slate-400">
-        Loading market intelligence snapshot...
+      <div className="flex h-64 flex-col items-center justify-center gap-2 text-center text-sm text-slate-300">
+        <div>Loading market intelligence snapshot...</div>
+        <div className="text-xs text-slate-500">
+          Connecting to backend feed (first wake after idle on free hosting may take 20–40s).
+        </div>
       </div>
     );
   }

@@ -36,6 +36,7 @@ async def set_demo_mode(body: AdapterToggleRequest, request: Request) -> dict:
     """Explicitly toggle DEMO DATA replay fallback for unconfigured feeds (always labeled DEMO DATA)."""
     registry = request.app.state.registry
     registry.demo_mode_active = body.enabled
+    registry.bump_version()
     return {"demo_mode_active": registry.demo_mode_active}
 
 
