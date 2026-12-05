@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+*.db
+*.sqlite3
+
+# Node / Frontend
+node_modules/
+dist/
+build/
+.vite/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# Logs & IDE
+*.log
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,42 @@
+services:
+  - type: web
+    name: intraday-intelligence-backend
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.10"
+      - key: APP_ENV
+        value: production
+      - key: ENABLE_PUBLIC_MARKET_FEED
+        value: "true"
+      - key: ALLOW_DEMO_DATA
+        value: "false"
+      - key: LIVE_ORDER_EXECUTION_ENABLED
+        value: "false"
+      - key: MARKET_CACHE_TTL_SECONDS
+        value: "30"
+      - key: CORS_ORIGINS
+        value: https://intraday-intelligence-frontend.onrender.com
+      - key: CORS_ORIGIN_REGEX
+        value: "^https://intraday-intelligence-frontend(-[a-z0-9]+)?\\.onrender\\.com$"
+
+  - type: web
+    name: intraday-intelligence-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_BASE_URL
+        fromService:
+          type: web
+          name: intraday-intelligence-backend
+          envVarKey: RENDER_EXTERNAL_URL
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
