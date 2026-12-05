@@ -2,6 +2,7 @@ import React from "react";
 import { AlertCircle, ExternalLink } from "lucide-react";
 import { formatNum, formatTimestamp } from "../components/QuoteCard";
 import { DataStatusBadge, SessionBadge } from "../components/StatusBadges";
+import { TradingViewWidget } from "../components/TradingViewWidget";
 import type { GiftNiftyAnalysis } from "../types/market";
 
 export const GiftNiftyView: React.FC<{ data: GiftNiftyAnalysis | null }> = ({ data }) => {
@@ -22,15 +23,39 @@ export const GiftNiftyView: React.FC<{ data: GiftNiftyAnalysis | null }> = ({ da
               Offshore NSE IX index futures reference compared against previous NSE NIFTY 50 close.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <DataStatusBadge status={q.status} delaySeconds={q.data_delay_seconds} />
             <a
-              href={q.verification_url ?? "https://www.nseix.com/"}
+              href="https://in.tradingview.com/symbols/NSEIX-NIFTY1!/"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 rounded border border-terminal-border bg-terminal-card px-2.5 py-1.5 text-xs text-sky-400 hover:bg-slate-800"
             >
-              NSE IX Verify <ExternalLink className="h-3.5 w-3.5" />
+              TradingView <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+            <a
+              href="https://groww.in/indices/global-indices/sgx-nifty"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded border border-terminal-border bg-terminal-card px-2.5 py-1.5 text-xs text-emerald-400 hover:bg-slate-800"
+            >
+              Groww <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+            <a
+              href="https://giftnifty.org/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded border border-terminal-border bg-terminal-card px-2.5 py-1.5 text-xs text-amber-300 hover:bg-slate-800"
+            >
+              GiftNifty.org <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+            <a
+              href={q.verification_url ?? "https://www.nseix.com/"}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded border border-terminal-border bg-terminal-card px-2.5 py-1.5 text-xs text-slate-300 hover:bg-slate-800"
+            >
+              NSE IX <ExternalLink className="h-3.5 w-3.5" />
             </a>
           </div>
         </div>
@@ -81,16 +106,27 @@ export const GiftNiftyView: React.FC<{ data: GiftNiftyAnalysis | null }> = ({ da
           </div>
         </div>
 
+        {q.last_price === null && (
+          <div className="mt-4 rounded-lg border border-slate-800 bg-terminal-card p-3">
+            <div className="mb-2 flex items-center justify-between text-xs text-slate-300">
+              <span className="font-semibold">Live GIFT NIFTY Feed (TradingView Official Embed · NSEIX:NIFTY1!)</span>
+              <span className="text-[11px] text-slate-400">Timezone: IST (Asia/Kolkata)</span>
+            </div>
+            <TradingViewWidget mode="symbol-info" symbol="NSEIX:NIFTY1!" />
+          </div>
+        )}
+
+        <div className="mt-4 rounded-lg border border-slate-800 bg-terminal-card p-3">
+          <div className="mb-2 text-xs font-semibold text-slate-300">
+            GIFT NIFTY Futures Chart (5m · IST)
+          </div>
+          <TradingViewWidget mode="advanced-chart" symbol="NSEIX:NIFTY1!" height={460} />
+        </div>
+
         <div className="mt-4 flex items-start gap-2 rounded border border-sky-500/25 bg-sky-500/10 p-3 text-xs text-sky-200">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
           <div>{data.disclaimer}</div>
         </div>
-
-        {q.missing_reason && (
-          <div className="mt-3 rounded border border-rose-500/25 bg-rose-500/10 p-3 text-xs text-rose-300">
-            {q.missing_reason}
-          </div>
-        )}
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import React from "react";
 import { AlertTriangle, Compass, ExternalLink, Layers, Sparkles } from "lucide-react";
 import { QuoteCard, formatNum, formatTimestamp } from "../components/QuoteCard";
 import { DataStatusBadge, SentimentBadge } from "../components/StatusBadges";
+import { TradingViewWidget } from "../components/TradingViewWidget";
 import type {
   DashboardSnapshot,
   MarketBreadthData,
@@ -287,33 +288,58 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {sensex && <QuoteCard quote={sensex} onSelect={onSelectQuote} />}
 
           {/* Dedicated GIFT NIFTY Summary Card */}
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={() => onNavigate("gift-nifty")}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onNavigate("gift-nifty");
-              }
-            }}
-            className="cursor-pointer rounded-lg border border-terminal-border bg-terminal-card p-3.5 hover:border-slate-600"
-          >
+          <div className="rounded-lg border border-terminal-border bg-terminal-card p-3.5 hover:border-slate-600">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-white">GIFT NIFTY</span>
-              <DataStatusBadge status={gift_nifty.quote.status} />
+              {gift_nifty.quote.last_price !== null ? (
+                <DataStatusBadge status={gift_nifty.quote.status} />
+              ) : (
+                <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">
+                  TRADINGVIEW LIVE
+                </span>
+              )}
             </div>
-            <div className="mt-2 font-mono text-lg font-bold tabular-nums text-white">
-              {gift_nifty.quote.last_price !== null ? formatNum(gift_nifty.quote.last_price) : "—"}
+
+            {gift_nifty.quote.last_price !== null ? (
+              <>
+                <div className="mt-2 font-mono text-lg font-bold tabular-nums text-white">
+                  {formatNum(gift_nifty.quote.last_price)}
+                </div>
+                <div className="mt-1 text-xs font-semibold text-sky-300">
+                  Opening Indication: {gift_nifty.opening_indication.replace(/_/g, " ")}
+                </div>
+                <div className="mt-2 text-[10px] text-slate-400">
+                  vs NIFTY Close: {formatNum(gift_nifty.nifty_previous_close)} | Updated:{" "}
+                  {formatTimestamp(gift_nifty.quote.timestamp)}
+                </div>
+              </>
+            ) : (
+              <div className="mt-2">
+                <TradingViewWidget mode="single-quote" symbol="NSEIX:NIFTY1!" />
+                <div className="mt-1 text-[10px] text-slate-400">
+                  NIFTY 50 Prev Close: {formatNum(gift_nifty.nifty_previous_close)}
+                </div>
+              </div>
+            )}
+
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => onNavigate("gift-nifty")}
+                className="text-[11px] font-medium text-sky-400 hover:text-sky-300"
+              >
+                Open GIFT NIFTY Chart →
+              </button>
+              <a
+                href="https://in.tradingview.com/symbols/NSEIX-NIFTY1!/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[10px] text-slate-400 hover:text-slate-200"
+              >
+                TradingView ↗
+              </a>
             </div>
-            <div className="mt-1 text-xs font-semibold text-sky-300">
-              Opening Indication: {gift_nifty.opening_indication.replace(/_/g, " ")}
-            </div>
-            <div className="mt-2 text-[10px] text-slate-400">
-              vs NIFTY Close: {formatNum(gift_nifty.nifty_previous_close)} | Updated:{" "}
-              {formatTimestamp(gift_nifty.quote.timestamp)}
-            </div>
-            <p className="mt-2 text-[10px] text-slate-500">{gift_nifty.disclaimer}</p>
+            <p className="mt-1.5 text-[10px] text-slate-500">{gift_nifty.disclaimer}</p>
           </div>
 
           {/* Dedicated India VIX Summary Card */}
