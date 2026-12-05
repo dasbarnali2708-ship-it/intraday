@@ -68,7 +68,13 @@ export const TradingViewWidget: React.FC<TradingViewWidgetProps> = ({
     <div
       ref={containerRef}
       className="tradingview-widget-container w-full overflow-hidden"
-      style={mode === "advanced-chart" ? { height } : undefined}
+      style={
+        mode === "advanced-chart"
+          ? { height }
+          : mode === "single-quote"
+            ? { minHeight: 120 }
+            : undefined
+      }
     />
   );
 };

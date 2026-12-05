@@ -26,9 +26,21 @@ interface DashboardViewProps {
 
 const BreadthCard: React.FC<{ title: string; breadth: MarketBreadthData }> = ({ title, breadth }) => (
   <div className="rounded-lg border border-terminal-border bg-terminal-card p-3.5">
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between gap-2">
       <h4 className="text-xs font-semibold text-slate-200">{title}</h4>
-      <DataStatusBadge status={breadth.status} />
+      <div className="flex items-center gap-2">
+        {breadth.exchange === "NSE" && (
+          <a
+            href="https://www.nseindia.com/market-data/pre-open-market-cm-and-emerge-market"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[10px] font-medium text-sky-400 hover:border-sky-500/40 hover:text-sky-300"
+          >
+            Pre-Open (Before 9:15) <ExternalLink className="h-2.5 w-2.5" />
+          </a>
+        )}
+        <DataStatusBadge status={breadth.status} />
+      </div>
     </div>
     <div className="mt-3 grid grid-cols-4 gap-2 text-center">
       <div className="rounded bg-slate-900/70 p-2">
@@ -316,8 +328,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             ) : (
               <div className="mt-2">
                 <TradingViewWidget mode="single-quote" symbol="NSEIX:NIFTY1!" />
-                <div className="mt-1 text-[10px] text-slate-400">
-                  NIFTY 50 Prev Close: {formatNum(gift_nifty.nifty_previous_close)}
+                <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-slate-400">
+                  <span>Before 9:15 IST: Green (+) Positive · Red (−) Negative</span>
+                  <span>NIFTY Close: {formatNum(gift_nifty.nifty_previous_close)}</span>
                 </div>
               </div>
             )}
