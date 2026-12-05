@@ -32,13 +32,16 @@ interface CrosshairReadout {
 
 export const TradingChart: React.FC<TradingChartProps> = ({ analysis, preferences }) => {
   const mainContainerRef = useRef<HTMLDivElement | null>(null);
+  const volumeContainerRef = useRef<HTMLDivElement | null>(null);
   const rsiContainerRef = useRef<HTMLDivElement | null>(null);
 
   const mainChartRef = useRef<IChartApi | null>(null);
+  const volumeChartRef = useRef<IChartApi | null>(null);
   const rsiChartRef = useRef<IChartApi | null>(null);
 
   const candleSeriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const volumeSeriesRef = useRef<ISeriesApi<"Histogram"> | null>(null);
+  const volumeMaSeriesRef = useRef<ISeriesApi<"Line"> | null>(null);
   const emaFastSeriesRef = useRef<ISeriesApi<"Line"> | null>(null);
   const emaMidSeriesRef = useRef<ISeriesApi<"Line"> | null>(null);
   const emaTrendSeriesRef = useRef<ISeriesApi<"Line"> | null>(null);
@@ -48,15 +51,26 @@ export const TradingChart: React.FC<TradingChartProps> = ({ analysis, preference
   const candlesMapRef = useRef<Map<number, NormalizedCandle>>(new Map());
   const [readout, setReadout] = useState<CrosshairReadout | null>(null);
 
-  // Initialize main chart & RSI sub-chart ONCE per mount (avoid unnecessary reinitialization)
+  // Initialize main price chart, dedicated volume pane, & RSI sub-chart ONCE per mount
   useEffect(() => {
     const mainEl = mainContainerRef.current;
+    const volEl = volumeContainerRef.current;
     const rsiEl = rsiContainerRef.current;
-    if (!mainEl || !rsiEl) return;
+    if (!mainEl || !volEl || !rsiEl) return;
 
     const commonLayout = {
       background: { type: ColorType.Solid, color: "#0b101b" },
       textColor: "#94a3b8",
+    };
+
+    const sharedTimeScaleOptions = {
+      borderColor: "#1e293b",
+      timeVisible: true,
+      secondsVisible: false,
+      tickMarkFormatter: formatChartTickIst,
+      rightOffset: 6,
+      barSpacing: 8,
+      minBarSpacing: 3,
     };
 
     const mainChart = createChart(mainEl, {
@@ -72,19 +86,11 @@ export const TradingChart: React.FC<TradingChartProps> = ({ analysis, preference
       rightPriceScale: {
         borderColor: "#1e293b",
         minimumWidth: 78,
-        scaleMargins: { top: 0.12, bottom: 0.18 },
+        scaleMargins: { top: 0.1, bottom: 0.08 },
       },
-      timeScale: {
-        borderColor: "#1e293b",
-        timeVisible: true,
-        secondsVisible: false,
-        tickMarkFormatter: formatChartTickIst,
-        rightOffset: 6,
-        barSpacing: 8,
-        minBarSpacing: 3,
-      },
+      timeScale: sharedTimeScaleOptions,
       width: mainEl.clientWidth,
-      height: 500,
+      height: 430,
     });
 
     const candleSeries = mainChart.addCandlestickSeries({
@@ -93,14 +99,6 @@ export const TradingChart: React.FC<TradingChartProps> = ({ analysis, preference
       borderVisible: false,
       wickUpColor: "#10b981",
       wickDownColor: "#ef4444",
-    });
-
-    const volumeSeries = mainChart.addHistogramSeries({
-      priceFormat: { type: "volume" },
-      priceScaleId: "vol",
-    });
-    mainChart.priceScale("vol").applyOptions({
-      scaleMargins: { top: 0.8, bottom: 0 },
     });
 
     const emaFast = mainChart.addLineSeries({
@@ -122,6 +120,40 @@ export const TradingChart: React.FC<TradingChartProps> = ({ analysis, preference
       lastValueVisible: true,
     });
 
+    const volumeChart = createChart(volEl, {
+      layout: commonLayout,
+      localization: {
+        timeFormatter: formatCrosshairIst,
+      },
+      grid: {
+        vertLines: { color: "rgba(30, 41, 59, 0.35)" },
+        horzLines: { color: "rgba(30, 41, 59, 0.35)" },
+      },
+      crosshair: { mode: CrosshairMode.Normal },
+      rightPriceScale: {
+        borderColor: "#1e293b",
+        minimumWidth: 78,
+        scaleMargins: { top: 0.12, bottom: 0.02 },
+      },
+      timeScale: {
+        ...sharedTimeScaleOptions,
+        visible: false,
+      },
+      width: volEl.clientWidth,
+      height: 115,
+    });
+
+    const volumeSeries = volumeChart.addHistogramSeries({
+      priceFormat: { type: "volume" },
+      priceLineVisible: false,
+    });
+    const volumeMaSeries = volumeChart.addLineSeries({
+      color: "#f59e0b",
+      lineWidth: 1,
+      priceLineVisible: false,
+      lastValueVisible: false,
+    });
+
     const rsiChart = createChart(rsiEl, {
       layout: commonLayout,
       localization: {
@@ -135,17 +167,9 @@ export const TradingChart: React.FC<TradingChartProps> = ({ analysis, preference
         borderColor: "#1e293b",
         minimumWidth: 78,
       },
-      timeScale: {
-        borderColor: "#1e293b",
-        timeVisible: true,
-        secondsVisible: false,
-        tickMarkFormatter: formatChartTickIst,
-        rightOffset: 6,
-        barSpacing: 8,
-        minBarSpacing: 3,
-      },
+      timeScale: sharedTimeScaleOptions,
       width: rsiEl.clientWidth,
-      height: 140,
+      height: 135,
     });
 
     const rsiSeries = rsiChart.addLineSeries({
@@ -178,30 +202,28 @@ export const TradingChart: React.FC<TradingChartProps> = ({ analysis, preference
       title: "OS 30",
     });
 
-    // Synchronize time scales cleanly
+    // Synchronize time scales cleanly across Price, Volume, and RSI panes
     let syncing = false;
-    mainChart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+    const syncOtherCharts = (source: IChartApi, range: { from: number; to: number } | null) => {
       if (syncing || !range || candlesMapRef.current.size === 0) return;
       syncing = true;
       try {
-        rsiChart.timeScale().setVisibleLogicalRange(range);
-      } catch {
-        // Ignore range sync when RSI series has no points yet
+        for (const target of [mainChart, volumeChart, rsiChart]) {
+          if (target !== source) {
+            try {
+              target.timeScale().setVisibleLogicalRange(range);
+            } catch {
+              // Ignore range sync when target series has no points yet
+            }
+          }
+        }
       } finally {
         syncing = false;
       }
-    });
-    rsiChart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
-      if (syncing || !range || candlesMapRef.current.size === 0) return;
-      syncing = true;
-      try {
-        mainChart.timeScale().setVisibleLogicalRange(range);
-      } catch {
-        // Ignore range sync when main series has no points yet
-      } finally {
-        syncing = false;
-      }
-    });
+    };
+    mainChart.timeScale().subscribeVisibleLogicalRangeChange((range) => syncOtherCharts(mainChart, range));
+    volumeChart.timeScale().subscribeVisibleLogicalRangeChange((range) => syncOtherCharts(volumeChart, range));
+    rsiChart.timeScale().subscribeVisibleLogicalRangeChange((range) => syncOtherCharts(rsiChart, range));
 
     mainChart.subscribeCrosshairMove((param) => {
       if (!param.time || typeof param.time !== "number") return;
@@ -219,9 +241,11 @@ export const TradingChart: React.FC<TradingChartProps> = ({ analysis, preference
     });
 
     mainChartRef.current = mainChart;
+    volumeChartRef.current = volumeChart;
     rsiChartRef.current = rsiChart;
     candleSeriesRef.current = candleSeries;
     volumeSeriesRef.current = volumeSeries;
+    volumeMaSeriesRef.current = volumeMaSeries;
     emaFastSeriesRef.current = emaFast;
     emaMidSeriesRef.current = emaMid;
     emaTrendSeriesRef.current = emaTrend;
@@ -231,18 +255,24 @@ export const TradingChart: React.FC<TradingChartProps> = ({ analysis, preference
       if (mainContainerRef.current && mainChartRef.current) {
         mainChartRef.current.applyOptions({ width: mainContainerRef.current.clientWidth });
       }
+      if (volumeContainerRef.current && volumeChartRef.current) {
+        volumeChartRef.current.applyOptions({ width: volumeContainerRef.current.clientWidth });
+      }
       if (rsiContainerRef.current && rsiChartRef.current) {
         rsiChartRef.current.applyOptions({ width: rsiContainerRef.current.clientWidth });
       }
     });
     resizeObserver.observe(mainEl);
+    resizeObserver.observe(volEl);
     resizeObserver.observe(rsiEl);
 
     return () => {
       resizeObserver.disconnect();
       mainChart.remove();
+      volumeChart.remove();
       rsiChart.remove();
       mainChartRef.current = null;
+      volumeChartRef.current = null;
       rsiChartRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -252,11 +282,20 @@ export const TradingChart: React.FC<TradingChartProps> = ({ analysis, preference
   useEffect(() => {
     const candleSeries = candleSeriesRef.current;
     const volumeSeries = volumeSeriesRef.current;
+    const volumeMaSeries = volumeMaSeriesRef.current;
     const emaFastSeries = emaFastSeriesRef.current;
     const emaMidSeries = emaMidSeriesRef.current;
     const emaTrendSeries = emaTrendSeriesRef.current;
     const rsiSeries = rsiSeriesRef.current;
-    if (!candleSeries || !volumeSeries || !emaFastSeries || !emaMidSeries || !emaTrendSeries || !rsiSeries) {
+    if (
+      !candleSeries ||
+      !volumeSeries ||
+      !volumeMaSeries ||
+      !emaFastSeries ||
+      !emaMidSeries ||
+      !emaTrendSeries ||
+      !rsiSeries
+    ) {
       return;
     }
 
@@ -293,9 +332,28 @@ export const TradingChart: React.FC<TradingChartProps> = ({ analysis, preference
       candles.map((c) => ({
         time: c.timestamp as UTCTimestamp,
         value: c.volume,
-        color: c.close >= c.open ? "rgba(16, 185, 129, 0.45)" : "rgba(239, 68, 68, 0.45)",
+        color: c.close >= c.open ? "rgba(16, 185, 129, 0.7)" : "rgba(239, 68, 68, 0.7)",
       }))
     );
+
+    const volMaPeriod = 20;
+    const volMaData: (LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>)[] = [];
+    let volSum = 0;
+    for (let i = 0; i < candles.length; i++) {
+      volSum += candles[i].volume;
+      if (i >= volMaPeriod) {
+        volSum -= candles[i - volMaPeriod].volume;
+      }
+      if (i >= volMaPeriod - 1 && candles[i].volume > 0) {
+        volMaData.push({
+          time: candles[i].timestamp as UTCTimestamp,
+          value: volSum / volMaPeriod,
+        });
+      } else {
+        volMaData.push({ time: candles[i].timestamp as UTCTimestamp });
+      }
+    }
+    volumeMaSeries.setData(volMaData);
 
     const ind = analysis?.indicators;
     const toLine = (
@@ -317,12 +375,16 @@ export const TradingChart: React.FC<TradingChartProps> = ({ analysis, preference
       const fromIdx = Math.max(0, candles.length - 80);
       const toIdx = candles.length + 4;
       mainChartRef.current?.timeScale().setVisibleLogicalRange({ from: fromIdx, to: toIdx });
+      volumeChartRef.current?.timeScale().setVisibleLogicalRange({ from: fromIdx, to: toIdx });
       rsiChartRef.current?.timeScale().setVisibleLogicalRange({ from: fromIdx, to: toIdx });
     }
   }, [analysis]);
 
   // Immediately update visibility, custom colors, and Support/Resistance/PDH/PDL overlays without reinitializing chart
   useEffect(() => {
+    if (preferences.show_volume && volumeContainerRef.current && volumeChartRef.current) {
+      volumeChartRef.current.applyOptions({ width: volumeContainerRef.current.clientWidth });
+    }
     if (preferences.show_rsi && rsiContainerRef.current && rsiChartRef.current) {
       rsiChartRef.current.applyOptions({ width: rsiContainerRef.current.clientWidth });
     }
@@ -339,6 +401,9 @@ export const TradingChart: React.FC<TradingChartProps> = ({ analysis, preference
       color: preferences.ema_trend_color,
     });
     volumeSeriesRef.current?.applyOptions({
+      visible: preferences.show_volume,
+    });
+    volumeMaSeriesRef.current?.applyOptions({
       visible: preferences.show_volume,
     });
 
@@ -639,6 +704,26 @@ export const TradingChart: React.FC<TradingChartProps> = ({ analysis, preference
             </p>
           </div>
         )}
+      </div>
+
+      <div className={preferences.show_volume ? "border-t border-slate-800" : "hidden"}>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1 text-[10px] text-slate-400">
+          <div className="flex items-center gap-2">
+            <span>Volume (20 SMA)</span>
+            {analysis &&
+              analysis.candles.length > 0 &&
+              analysis.candles.every((c) => c.volume <= 0) && (
+                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+                  {analysis.volume_source_note ??
+                    "Spot index has no direct volume — select a stock (e.g. RELIANCE, HDFCBANK) to see real volume bars"}
+                </span>
+              )}
+          </div>
+          <span className="font-mono text-amber-300">
+            Vol: {readout ? readout.volume.toLocaleString("en-IN") : "—"}
+          </span>
+        </div>
+        <div ref={volumeContainerRef} className="w-full" />
       </div>
 
       <div className={preferences.show_rsi ? "border-t border-slate-800" : "hidden"}>
