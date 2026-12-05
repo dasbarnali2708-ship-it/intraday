@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     APP_HOST: str = "127.0.0.1"
     APP_PORT: int = 8000
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
-    CORS_ORIGIN_REGEX: str = ""
+    CORS_ORIGIN_REGEX: str = r"^https://[a-z0-9-]+\.(onrender\.com|netlify\.app)$"
 
     # Database: PostgreSQL URI or local SQLite fallback
     DATABASE_URL: str = "sqlite:///./intraday_platform.db"
