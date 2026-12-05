@@ -8,6 +8,11 @@ from app.main import create_app
 def test_health_and_data_sources_endpoints() -> None:
     app = create_app()
     with TestClient(app) as client:
+        root_resp = client.get("/")
+        assert root_resp.status_code == 200
+        assert root_resp.json()["status"] == "ok"
+        assert root_resp.json()["health"] == "/api/health"
+
         resp = client.get("/api/health")
         assert resp.status_code == 200
         body = resp.json()

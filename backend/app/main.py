@@ -54,6 +54,17 @@ def create_app() -> FastAPI:
     app.include_router(watchlist_router)
     app.include_router(risk_paper_router)
     app.include_router(backtest_router)
+
+    @app.get("/", tags=["health-and-sources"])
+    async def read_root() -> dict:
+        return {
+            "status": "ok",
+            "app": settings.APP_NAME,
+            "version": settings.APP_VERSION,
+            "health": "/api/health",
+            "docs": "/docs",
+        }
+
     return app
 
 
