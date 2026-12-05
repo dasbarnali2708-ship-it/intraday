@@ -173,28 +173,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
         </div>
       ) : (
+        !publicFeedActive &&
         unconfiguredCount > 0 && (
           <div className="flex flex-col justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3.5 sm:flex-row sm:items-center">
             <div className="flex items-start gap-2.5">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
               <div className="text-xs text-amber-200">
-                {publicFeedActive ? (
-                  <>
-                    <span className="font-semibold">Public Market Data Feed Active (Delayed / Last Session):</span>{" "}
-                    Showing real market quotes &amp; candles for NSE, BSE, and Global indices. Add broker/vendor API
-                    keys in <code className="rounded bg-black/30 px-1">.env</code> for real-time ticks, GIFT NIFTY,
-                    and exchange breadth.
-                  </>
-                ) : (
-                  <>
-                    <span className="font-semibold">
-                      {unconfiguredCount} of {sources.length} market data adapters are unconfigured.
-                    </span>{" "}
-                    No fake live prices are displayed. Add authorized API keys in{" "}
-                    <code className="rounded bg-black/30 px-1">.env</code>, or preview the platform with clearly labeled
-                    simulated DEMO DATA.
-                  </>
-                )}
+                <span className="font-semibold">
+                  {unconfiguredCount} of {sources.length} market data adapters are unconfigured.
+                </span>{" "}
+                No fake live prices are displayed. Add authorized API keys in{" "}
+                <code className="rounded bg-black/30 px-1">.env</code>, or preview the platform with clearly labeled
+                simulated DEMO DATA.
               </div>
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
